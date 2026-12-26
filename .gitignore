@@ -243,3 +243,14 @@ ModelManifest.xml
 
 # FAKE - F# Make
 .fake/
+
+# GitHub Copilot local & personal files
+.copilot/
+.copilot-tracking/
+.github/copilot-instructions.md
+.github/instructions/
+.github/prompts/
+.github/agents/
+.github/chatmodes/
+.github/upgrades/
+personal-instructions.md
