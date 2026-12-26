@@ -5,6 +5,7 @@ using Microsoft.VisualBasic.FileIO;
 using System;
 using System.ComponentModel;
 using System.Data;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -15,7 +16,7 @@ namespace EmailWithAttachedFile
 {
     enum MsgStatus
     {
-        NotSent=0,
+        NotSent = 0,
         Sent,
         Error,
         NoEmailAddress
@@ -34,7 +35,7 @@ namespace EmailWithAttachedFile
 
             textFromEmail.Text = m_configuration.FromEmail;
             textSmtpServer.Text = m_configuration.SmtpServer;
-            textSmtpPort.Text = m_configuration.SmtpPort.ToString();
+            textSmtpPort.Text = m_configuration.SmtpPort.ToString(CultureInfo.CurrentCulture);
             checkSmtpEnableSsl.IsChecked = m_configuration.SmtpEnabledSSL;
             textMessageTemplateFileName.Text = m_configuration.TemplateFileName;
             textInputName.Text = m_configuration.InputFileName;
@@ -45,7 +46,7 @@ namespace EmailWithAttachedFile
         /// <summary>
         /// This object is used to pass result status from the background worker thread by the ReportProgress method
         /// </summary>
-        class ResultObject
+        sealed class ResultObject
         {
             public ResultObject()
             {
@@ -62,9 +63,9 @@ namespace EmailWithAttachedFile
             public bool IsOk { get; set; }              // false indicates there was an error
         }
 
-        private ConfigurationEmailWAF m_configuration = new ConfigurationEmailWAF();
-        private BackgroundWorker m_bgWorker = new BackgroundWorker();
-        private readonly EmailSender m_emailSender = new EmailSender();
+        private ConfigurationEmailWAF m_configuration = new();
+        private BackgroundWorker m_bgWorker = new();
+        private readonly EmailSender m_emailSender = new();
         private string m_outputFileName = string.Empty;
 
         private void ButtonStart_Click(object sender, RoutedEventArgs e)
@@ -89,7 +90,7 @@ namespace EmailWithAttachedFile
             m_configuration.FromEmail = textFromEmail.Text;
             m_configuration.SmtpServer = textSmtpServer.Text;
 
-            int.TryParse(textSmtpPort.Text, out int port);
+            _ = int.TryParse(textSmtpPort.Text, out int port);
 
             m_configuration.SmtpPort = port;
             m_configuration.SmtpEnabledSSL = (bool)checkSmtpEnableSsl.IsChecked;
@@ -107,7 +108,7 @@ namespace EmailWithAttachedFile
         private bool CheckConfiguration()
         {
             bool isOk = true;
-            StringBuilder errMsg = new StringBuilder("ERROR:\n");
+            StringBuilder errMsg = new("ERROR:\n");
             isOk &= CheckString(m_configuration.FromEmail, "FromEmail", ref errMsg);
             isOk &= CheckString(m_configuration.SmtpServer, "SMTP Server", ref errMsg);
 
@@ -146,7 +147,7 @@ namespace EmailWithAttachedFile
         /// <param name="name">user friendly name to put in error message</param>
         /// <param name="errMsg">string builder for error message.  Message are appended.</param>
         /// <returns>true if OK</returns>
-        private bool CheckFile(string fileName, string name, ref StringBuilder errMsg)
+        private static bool CheckFile(string fileName, string name, ref StringBuilder errMsg)
         {
             bool isOk = true;
             if (!CheckString(fileName, name, ref errMsg))
@@ -155,7 +156,7 @@ namespace EmailWithAttachedFile
             }
             else if (!File.Exists(fileName))
             {
-                errMsg.AppendFormat("\t{0} file \"{1}\" does not exist.\n", name, fileName);
+                errMsg.AppendFormat(CultureInfo.CurrentCulture, "\t{0} file \"{1}\" does not exist.\n", name, fileName);
                 isOk = false;
             }
             return isOk;
@@ -168,11 +169,11 @@ namespace EmailWithAttachedFile
         /// <param name="name">user friendly name to put in error message</param>
         /// <param name="errMsg">string builder for error message.  Message are appended.</param>
         /// <returns>true if OK</returns>
-        private bool CheckString(string value, string name, ref StringBuilder errMsg)
+        private static bool CheckString(string value, string name, ref StringBuilder errMsg)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
-                errMsg.AppendFormat("\t{0} is empty.\n", name);
+                errMsg.AppendFormat(CultureInfo.CurrentCulture, "\t{0} is empty.\n", name);
                 return false;
             }
             return true;
@@ -203,6 +204,8 @@ namespace EmailWithAttachedFile
             m_bgWorker.RunWorkerAsync(null);
         }
 
+        private static readonly string[] delimiters = [","];
+
         /// <summary>
         /// Background worker thread.  Reads the input file.  Sends email to each row in the file.
         /// </summary>
@@ -211,9 +214,9 @@ namespace EmailWithAttachedFile
         private void Worker_DoWork(object sender, DoWorkEventArgs e)
         {
 
-            AdditionalEmailAddrs addionalEmailAddrs= new AdditionalEmailAddrs();
-            StringBuilder msgParseAdditionalEmailAddress = new StringBuilder();
-            ResultObject resParseAdditionalEmailAddress = new ResultObject
+            AdditionalEmailAddrs addionalEmailAddrs = new ();
+            StringBuilder msgParseAdditionalEmailAddress = new ();
+            ResultObject resParseAdditionalEmailAddress = new()
             {
                 NameComplete = string.Empty
             };
@@ -249,7 +252,7 @@ namespace EmailWithAttachedFile
                 row["Message"] = string.Empty;
             }
 
-            ResultObject results = new ResultObject
+            ResultObject results = new ()
             {
                 MaxCount = inputData.Rows.Count,
                 CountComplete = 0
@@ -297,10 +300,8 @@ namespace EmailWithAttachedFile
             // write out results file
             m_outputFileName = Path.Combine(Path.GetDirectoryName(m_configuration.InputFileName),
                 Path.GetFileNameWithoutExtension(m_configuration.InputFileName)) + "out.csv";
-            using (System.IO.StreamWriter file = new System.IO.StreamWriter(m_outputFileName))
-            {
-                file.Write(inputData.ToCSV());
-            }
+            using System.IO.StreamWriter file = new (m_outputFileName);
+            file.Write(inputData.ToCSV());
         }
 
 
@@ -313,7 +314,7 @@ namespace EmailWithAttachedFile
                     Log(results.ErrorMessage);
                 else
                 {
-                    progressText.Content = string.Format("{0} of {1} complete", results.CountComplete, results.MaxCount);
+                    progressText.Content = string.Format(CultureInfo.CurrentCulture, "{0} of {1} complete", results.CountComplete, results.MaxCount);
                     if (results.IsOk)
                         Log("Sent: " + results.NameComplete);
                     else
@@ -340,7 +341,7 @@ namespace EmailWithAttachedFile
 
         private void ButtonMessageTemplate_Click(object sender, RoutedEventArgs e)
         {
-            Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog
+            Microsoft.Win32.OpenFileDialog dlg = new()
             {
                 // Set filter for file extension and default file extension 
                 DefaultExt = ".txt",
@@ -362,7 +363,7 @@ namespace EmailWithAttachedFile
         /// <returns></returns>
         private static bool IsInteger(string text)
         {
-            Regex regex = new Regex("[0-9]+");
+            Regex regex = MyRegexNum();
             return regex.IsMatch(text);
         }
 
@@ -399,7 +400,7 @@ namespace EmailWithAttachedFile
 
         private void ButtonInputFile_Click(object sender, RoutedEventArgs e)
         {
-            Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog
+            Microsoft.Win32.OpenFileDialog dlg = new()
             {
 
                 // Set filter for file extension and default file extension 
@@ -417,7 +418,7 @@ namespace EmailWithAttachedFile
 
         private void ButtonInputAdditionalEmailFile_Click(object sender, RoutedEventArgs e)
         {
-            Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog
+            Microsoft.Win32.OpenFileDialog dlg = new()
             {
 
                 // Set filter for file extension and default file extension 
@@ -442,21 +443,19 @@ namespace EmailWithAttachedFile
             inputData = new DataTable();
             try
             {
-                using (TextFieldParser csvReader = new TextFieldParser(m_configuration.InputFileName))
+                using TextFieldParser csvReader = new(m_configuration.InputFileName);
+                csvReader.SetDelimiters(delimiters);
+                csvReader.HasFieldsEnclosedInQuotes = true;
+                string[] colFields = csvReader.ReadFields();
+                foreach (string item in colFields)
                 {
-                    csvReader.SetDelimiters(new string[] { "," });
-                    csvReader.HasFieldsEnclosedInQuotes = true;
-                    string[] colFields = csvReader.ReadFields();
-                    foreach (string item in colFields)
-                    {
-                        DataColumn column = new DataColumn(item);
-                        inputData.Columns.Add(column);
-                    }
-                    while (!csvReader.EndOfData)
-                    {
-                        string[] fieldData = csvReader.ReadFields();
-                        inputData.Rows.Add(fieldData);
-                    }
+                    DataColumn column = new(item);
+                    inputData.Columns.Add(column);
+                }
+                while (!csvReader.EndOfData)
+                {
+                    string[] fieldData = csvReader.ReadFields();
+                    inputData.Rows.Add(fieldData);
                 }
             }
             catch (Exception ex)
@@ -503,7 +502,7 @@ namespace EmailWithAttachedFile
             passwordBox.Visibility = Visibility.Visible;
         }
         #region IDisposable Support
-        private bool m_disposed = false; // To detect redundant calls
+        private bool m_disposed; // To detect redundant calls
 
         protected virtual void Dispose(bool disposing)
         {
@@ -521,13 +520,15 @@ namespace EmailWithAttachedFile
             }
         }
 
-        public void Dispose()
+        void IDisposable.Dispose()
         {
             // Do not change this code. Put cleanup code in Dispose(bool disposing) above.
             Dispose(true);
-            // TODO: uncomment the following line if the finalizer is overridden above.
-            // GC.SuppressFinalize(this);
+            GC.SuppressFinalize(this);
         }
+
+        [GeneratedRegex("[0-9]+")]
+        private static partial Regex MyRegexNum();
         #endregion
 
     }

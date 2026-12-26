@@ -1,6 +1,5 @@
 ﻿using System.Reflection;
 using System.Resources;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 
@@ -10,11 +9,12 @@ using System.Windows;
 [assembly: AssemblyTitle("EmailWithAttachedFile")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("")]
+[assembly: AssemblyCompany("ASM=-SW")]
 [assembly: AssemblyProduct("EmailWithAttachedFile")]
-[assembly: AssemblyCopyright("Copyright ©  2016-2019")]
+[assembly: AssemblyCopyright("Copyright ©  2016-2027")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
+[assembly: NeutralResourcesLanguage("en-US")]
 
 // Setting ComVisible to false makes the types in this assembly not visible 
 // to COM components.  If you need to access a type in this assembly from 
