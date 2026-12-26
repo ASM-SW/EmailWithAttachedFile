@@ -1,11 +1,14 @@
 ﻿// Copyright © 2016-2023  ASM-SW
 //asmeyers@outlook.com  https://github.com/asm-sw
 
-using System;
-using System.IO;
+using MailKit;
+using MailKit.Security;
 using MimeKit;
-using System.Text;
+using System;
+using System.Globalization;
+using System.IO;
 using System.Net;
+using System.Text;
 
 namespace EmailWithAttachedFile
 {
@@ -13,12 +16,12 @@ namespace EmailWithAttachedFile
     /// This class sends email with an attached file.  The email is based on a text template file.  The attached file can be any file type.
     /// The token:  "<NAME>" in the template file is replaced with the a string passed into the sender.
     /// </summary>
-    class EmailSender
+    sealed class EmailSender
     {
         public EmailSender() { }
 
         ConfigurationEmailWAF m_config;
-        bool m_init = false;
+        bool m_init;
         string m_emailTemplate = string.Empty;
         readonly string NAMETOKEN = "<NAME>";
         NetworkCredential m_credential;
@@ -39,25 +42,23 @@ namespace EmailWithAttachedFile
 
             if (!File.Exists(m_config.TemplateFileName))
             {
-                errMsg.AppendFormat("ERROR: Template file does not exist: {0}\n", m_config.TemplateFileName);
+                errMsg.AppendFormat(CultureInfo.CurrentCulture, "ERROR: Template file does not exist: {0}\n", m_config.TemplateFileName);
                 m_init = false;
             }
 
             try
             {
-                using (StreamReader streamReader = new StreamReader(m_config.TemplateFileName))
-                {
-                    m_emailTemplate = streamReader.ReadToEnd();
-                }
+                using StreamReader streamReader = new(m_config.TemplateFileName);
+                m_emailTemplate = streamReader.ReadToEnd();
             }
             catch (Exception ex)
             {
-                errMsg.AppendFormat("ERROR: {0}\n", ex.Message);
+                errMsg.AppendFormat(CultureInfo.CurrentCulture, "ERROR: {0}\n", ex.Message);
                 m_init = false;
                 return m_init;
             }
 
-            if (m_emailTemplate.IndexOf(NAMETOKEN) < 0)
+            if (m_emailTemplate.IndexOf(NAMETOKEN, StringComparison.OrdinalIgnoreCase) < 0)
                 errMsg.AppendLine("WARNING:  template file does not contain the token \"<NAME>\"");
 
             return m_init;
@@ -82,10 +83,10 @@ namespace EmailWithAttachedFile
             string body = m_emailTemplate.Replace(NAMETOKEN, name);
             try
             {
-                BodyBuilder builder = new BodyBuilder { TextBody = body };
+                BodyBuilder builder = new() { TextBody = body };
                 builder.Attachments.Add(fileName);
 
-                MimeKit.MimeMessage mail = new MimeMessage();
+                MimeKit.MimeMessage mail = new();
                 mail.From.Add(MailboxAddress.Parse(m_config.FromEmail));
 
                 string[] emailList = email.Split(';');
@@ -98,19 +99,17 @@ namespace EmailWithAttachedFile
                 mail.Subject = m_config.MailSubject;
                 mail.Body = builder.ToMessageBody();
 
+                using ProtocolLogger logger = new(@"c:\temp\smtp.log"); // or a file path like "smtp.log"
+
                 //todo reuse client, would have to process list of emails here, rather than one at a time.
                 // this might allow you to use one connection for multliple emails
-                using (MailKit.Net.Smtp.SmtpClient client = new MailKit.Net.Smtp.SmtpClient())
-                {
-                    MailKit.Security.SecureSocketOptions secureOption = MailKit.Security.SecureSocketOptions.None;
-                    if (m_config.SmtpEnabledSSL)
-                        secureOption = MailKit.Security.SecureSocketOptions.Auto;
+                using MailKit.Net.Smtp.SmtpClient client = new(logger);
 
-                    client.Connect(m_config.SmtpServer, m_config.SmtpPort, secureOption);
-                    client.Authenticate(credentials: m_credential);
-                    client.Send(mail);
-                    client.Disconnect(true);
-                }
+                client.Timeout = 10000;
+                client.Connect(m_config.SmtpServer, m_config.SmtpPort, SecureSocketOptions.StartTls);
+                client.Authenticate(credentials: m_credential);
+                client.Send(mail);
+                client.Disconnect(true);
             }
             catch (Exception ex)
             {

@@ -5,6 +5,7 @@ using FileHelpers;
 using Microsoft.VisualBasic.FileIO;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 //using System.Windows;
 
@@ -14,7 +15,7 @@ namespace EmailWithAttachedFile
     /// This Class defines the columns in the IO file.  FileHelpers uses it to read and write the CSV file.
     /// </summary>
     [DelimitedRecord(","), IgnoreFirst]
-    class CustomerRecord
+    sealed class CustomerRecord
     {
         // NameLastFirst, Name,FileName, Email
         [FieldQuoted('"', QuoteMode.OptionalForBoth, MultilineMode.NotAllow), FieldTrimAttribute(TrimMode.Both)]
@@ -33,14 +34,14 @@ namespace EmailWithAttachedFile
     /// These addtional addresses are from the addition eamil addres file. 
     /// The email address found in the IO file is looked up in the main email column of the addtional email address file.
     /// </summary>
-    class AdditionalEmailAddrs
+    sealed class AdditionalEmailAddrs
     {
-        readonly Dictionary<string, EmailInfo> m_additionEmails = new Dictionary<string, EmailInfo>();
+        readonly Dictionary<string, EmailInfo> m_additionEmails =[];
 
         /// <summary>
         /// This class is used to hold one line in the addition emails input file.
         /// </summary>
-        class EmailInfo
+        sealed class EmailInfo
         {
             public string Name { get; set; }
             public string EmailAddrs { get; set; }
@@ -64,68 +65,67 @@ namespace EmailWithAttachedFile
             bool res = true;
             try
             {
-                using (TextFieldParser csvReader = new TextFieldParser(filenameAdditionEmaillAddr))
+                using TextFieldParser csvReader = new(filenameAdditionEmaillAddr);
+                csvReader.SetDelimiters([","]);
+                csvReader.HasFieldsEnclosedInQuotes = true;
+                string[] colFields = csvReader.ReadFields();
+
+                int nameIdx = -1;  // Customer name
+                int mainEmailIdx = -1;  // this is the main email address and is used as the key in the dictionaray
+                res = FindColumn(errMessage, colFields, "Customer", ref nameIdx);
+                res &= FindColumn(errMessage, colFields, "Main Email", ref mainEmailIdx);
+
+                // find the columns in the data that contain additional email address
+                List<int> emailIdxs = [];
+                for (int idx = 0; idx < colFields.Length; idx++)
                 {
-                    csvReader.SetDelimiters(new string[] { "," });
-                    csvReader.HasFieldsEnclosedInQuotes = true;
-                    string[] colFields = csvReader.ReadFields();
+                    if (idx == mainEmailIdx)
+                        continue;
+                    if (colFields[idx].Contains("Email"))
+                        emailIdxs.Add(idx);
+                }
+                if (emailIdxs.Count < 1)
+                {
+                    res = false;
+                    errMessage.AppendFormat(CultureInfo.CurrentCulture, "No email addresses found in {0}\n", filenameAdditionEmaillAddr);
+                }
+                if (!res)
+                    return res;
 
-                    int nameIdx = -1;  // Customer name
-                    int mainEmailIdx = -1;  // this is the main email address and is used as the key in the dictionaray
-                    res = FindColumn(errMessage, colFields, "Customer", ref nameIdx);
-                    res &= FindColumn(errMessage, colFields, "Main Email", ref mainEmailIdx);
+                while (!csvReader.EndOfData)
+                {
+                    EmailInfo info = new();
+                    string[] fieldData = csvReader.ReadFields();
+                    if (string.IsNullOrWhiteSpace(fieldData[mainEmailIdx]))
+                        continue;
 
-                    // find the columns in the data that contain additional email address
-                    List<int> emailIdxs = new List<int>();
-                    for (int idx = 0; idx < colFields.Length; idx++)
+                    StringBuilder additionalAddrs = new(128);
+                    additionalAddrs.Append(fieldData[mainEmailIdx]);
+                    bool bFoundAdditionalEmails = false;
+                    foreach (int index in emailIdxs)
                     {
-                        if (idx == mainEmailIdx)
-                            continue;
-                        if (colFields[idx].Contains("Email"))
-                            emailIdxs.Add(idx);
-                    }
-                    if (emailIdxs.Count < 1)
-                    {
-                        res = false;
-                        errMessage.AppendFormat("No email addresses found in {0}\n", filenameAdditionEmaillAddr);
-                    }
-                    if (!res)
-                        return res;
-
-                    while (!csvReader.EndOfData)
-                    {
-                        EmailInfo info = new EmailInfo();
-                        string[] fieldData = csvReader.ReadFields();
-                        if (string.IsNullOrWhiteSpace(fieldData[mainEmailIdx]))
-                            continue;
-
-                        StringBuilder additionalAddrs = new StringBuilder(128);
-                        additionalAddrs.Append(fieldData[mainEmailIdx]);
-                        bool bFoundAdditionalEmails = false;
-                        foreach (int index in emailIdxs)
+                        if (!string.IsNullOrWhiteSpace(fieldData[index]))
                         {
-                            if (!string.IsNullOrWhiteSpace(fieldData[index]))
-                            {
-                                bFoundAdditionalEmails = true;
-                                additionalAddrs.AppendFormat(";{0}", fieldData[index]);
-                            }
+                            bFoundAdditionalEmails = true;
+                            additionalAddrs.AppendFormat(CultureInfo.CurrentCulture, ";{0}", fieldData[index]);
                         }
-                        if (bFoundAdditionalEmails)
-                        {
-                            info.Name = fieldData[nameIdx];
-                            info.EmailAddrs = additionalAddrs.ToString();
+                    }
+                    if (bFoundAdditionalEmails)
+                    {
+                        info.Name = fieldData[nameIdx];
+                        info.EmailAddrs = additionalAddrs.ToString();
 
-                            try
-                            {
-                                m_additionEmails.Add(fieldData[mainEmailIdx], info);
-                            }
-                            catch (ArgumentException)
-                            {
-                                errMessage.AppendFormat("Duplicate email found for: {0} - {1}\n", info.Name, info.EmailAddrs);
-                            }
+                        try
+                        {
+                            m_additionEmails.Add(fieldData[mainEmailIdx], info);
+                        }
+                        catch (ArgumentException)
+                        {
+                            errMessage.AppendFormat(CultureInfo.CurrentCulture, "Duplicate email found for: {0} - {1}\n", info.Name, info.EmailAddrs);
                         }
                     }
                 }
+
             }
             catch (Exception ex)
             {
@@ -143,12 +143,12 @@ namespace EmailWithAttachedFile
         /// <param name="colName">column to find</param>
         /// <param name="index">set to index of found column.</param>
         /// <returns>true if colName is found</returns>
-        private bool FindColumn(StringBuilder errMessage, string[] colFields, string colName, ref int index)
+        private static bool FindColumn(StringBuilder errMessage, string[] colFields, string colName, ref int index)
         {
             index = Array.IndexOf(colFields, colName);
             if (index < 0)
             {
-                errMessage.AppendFormat("Cannot find required column {0} in additional email addresses file\n", colName);
+                errMessage.AppendFormat(CultureInfo.InvariantCulture, "Cannot find required column {0} in additional email addresses file\n", colName);
                 return false;
             }
             return true;

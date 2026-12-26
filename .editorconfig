@@ -1,0 +1,6 @@
+﻿[*.cs]
+# Disable the preference for primary constructors
+csharp_style_prefer_primary_constructors = false:none
+
+# Explicitly set the severity of the rule to none
+dotnet_diagnostic.IDE0290.severity = none

@@ -1,11 +1,13 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 16
-VisualStudioVersion = 16.0.29123.88
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12514.329 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EmailWithAttachedFile", "EmailWithAttachedFile.csproj", "{F815A717-0785-4874-A7C9-F8F1EFC4B299}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AddAdditionalEmailAddrs", "..\AddAdditionalEmailAddrs\AddAdditionalEmailAddrs.csproj", "{62027678-9991-4C68-9604-7C45BA37C3E8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EmailSenderTest", "..\NotInGit\EmailSenderTest\EmailSenderTest.csproj", "{24C0B48F-2161-8F14-7C2F-44A45117D722}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -21,6 +23,10 @@ Global
 		{62027678-9991-4C68-9604-7C45BA37C3E8}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{62027678-9991-4C68-9604-7C45BA37C3E8}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{62027678-9991-4C68-9604-7C45BA37C3E8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{24C0B48F-2161-8F14-7C2F-44A45117D722}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{24C0B48F-2161-8F14-7C2F-44A45117D722}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{24C0B48F-2161-8F14-7C2F-44A45117D722}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{24C0B48F-2161-8F14-7C2F-44A45117D722}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
