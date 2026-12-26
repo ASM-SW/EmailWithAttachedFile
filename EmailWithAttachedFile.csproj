@@ -24,7 +24,7 @@
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="FileHelpers" Version="3.5.2" />
     <PackageReference Include="MailKit" Version="5.2.0" />
-    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
     <PackageReference Include="MimeKit" Version="5.2.0" />
     <PackageReference Include="MimeKit.Core" Version="5.2.0" />
     <PackageReference Include="MimeKit.Cryptography" Version="5.2.0" />
