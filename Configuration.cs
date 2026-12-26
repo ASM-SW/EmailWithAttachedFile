@@ -17,10 +17,8 @@ namespace EmailWithAttachedFile
         public string FromEmail { get; set; }
         public string SmtpServer { get; set; }
         public int SmtpPort { get; set; }
-        public bool SmtpEnabledSSL { get; set; }
         public string TemplateFileName { get; set; }
         public string InputFileName { get; set; }
-        public string AdditionEmailAddressFileName { get; set; }
         public string MailSubject { get; set; }
         public string TenantId { get; set; } = string.Empty;
         public string ClientId { get; set; } = string.Empty;

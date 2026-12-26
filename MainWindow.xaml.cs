@@ -36,10 +36,8 @@ namespace EmailWithAttachedFile
             textFromEmail.Text = m_configuration.FromEmail;
             textSmtpServer.Text = m_configuration.SmtpServer;
             textSmtpPort.Text = m_configuration.SmtpPort.ToString(CultureInfo.CurrentCulture);
-            checkSmtpEnableSsl.IsChecked = m_configuration.SmtpEnabledSSL;
             textMessageTemplateFileName.Text = m_configuration.TemplateFileName;
             textInputName.Text = m_configuration.InputFileName;
-            textAdditionEmailName.Text = m_configuration.AdditionEmailAddressFileName;
             textMailSubject.Text = m_configuration.MailSubject;
         }
 
@@ -93,12 +91,10 @@ namespace EmailWithAttachedFile
             _ = int.TryParse(textSmtpPort.Text, out int port);
 
             m_configuration.SmtpPort = port;
-            m_configuration.SmtpEnabledSSL = (bool)checkSmtpEnableSsl.IsChecked;
             m_configuration.Password = passwordBox.SecurePassword;
             m_configuration.TemplateFileName = textMessageTemplateFileName.Text;
             m_configuration.InputFileName = textInputName.Text;
             m_configuration.MailSubject = textMailSubject.Text;
-            m_configuration.AdditionEmailAddressFileName = textAdditionEmailName.Text;
         }
 
         /// <summary>
@@ -126,16 +122,6 @@ namespace EmailWithAttachedFile
 
             isOk &= CheckFile(m_configuration.TemplateFileName, "Template File", ref errMsg);
             isOk &= CheckFile(m_configuration.InputFileName, "Input File", ref errMsg);
-            if (string.IsNullOrWhiteSpace(m_configuration.AdditionEmailAddressFileName))
-            {
-                if (MessageBox.Show("Do you wish to continue without an addtional email address file?", "Continue?", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
-                    return false;
-            }
-            else
-                isOk &= CheckFile(m_configuration.AdditionEmailAddressFileName, "Additional Email Addresses", ref errMsg);
-
-            if (!isOk)
-                MessageBox.Show(errMsg.ToString());
 
             return isOk;
         }
@@ -213,33 +199,6 @@ namespace EmailWithAttachedFile
         /// <param name="e"></param>
         private void Worker_DoWork(object sender, DoWorkEventArgs e)
         {
-
-            AdditionalEmailAddrs addionalEmailAddrs = new ();
-            StringBuilder msgParseAdditionalEmailAddress = new ();
-            ResultObject resParseAdditionalEmailAddress = new()
-            {
-                NameComplete = string.Empty
-            };
-
-            if (!string.IsNullOrWhiteSpace(m_configuration.AdditionEmailAddressFileName))
-            {
-                // skipping this if the filename hasn't been filled in.
-                // There is an earlier check to see if users is OK with not adding additional email addrs
-                if (addionalEmailAddrs.ReadAdditionalEmailAddrFile(m_configuration.AdditionEmailAddressFileName, ref msgParseAdditionalEmailAddress))
-                {
-                    resParseAdditionalEmailAddress.IsOk = false;
-                    resParseAdditionalEmailAddress.ErrorMessage = "Parsed additional email addresses file: " + m_configuration.AdditionEmailAddressFileName;
-                }
-                else
-                {
-                    resParseAdditionalEmailAddress.IsOk = false;
-                    resParseAdditionalEmailAddress.ErrorMessage = msgParseAdditionalEmailAddress.ToString();
-                    (sender as BackgroundWorker).ReportProgress(0, resParseAdditionalEmailAddress);
-                    e.Result = resParseAdditionalEmailAddress; return;
-                }
-                e.Result = resParseAdditionalEmailAddress;
-                (sender as BackgroundWorker).ReportProgress(0, resParseAdditionalEmailAddress);
-            }
             ReadInputFile(out DataTable inputData);
             if (m_bgWorker.CancellationPending)
                 return;
@@ -257,6 +216,8 @@ namespace EmailWithAttachedFile
                 MaxCount = inputData.Rows.Count,
                 CountComplete = 0
             };
+
+            string baseDir = Path.GetDirectoryName(m_configuration.InputFileName);
 
             foreach (DataRow row in inputData.Rows)
             {
@@ -276,9 +237,8 @@ namespace EmailWithAttachedFile
                 {
                     // send the email
                     string emailAddr = row["Email"].ToString();
-                    if (addionalEmailAddrs.GetAddtionalEmailAddresses(emailAddr, out string emailAddrAddtional))
-                        emailAddr = emailAddrAddtional;
-                    results.IsOk = m_emailSender.SendMail(row["Name"].ToString(), emailAddr, row["FileName"].ToString(), out string errMsg);
+                    string fileName = Path.Combine(baseDir, row["FileName"].ToString());
+                    results.IsOk = m_emailSender.SendMail(row["Name"].ToString(), emailAddr, fileName, out string errMsg);
                     results.ErrorMessage = errMsg;
                     if (results.IsOk)
                     {
@@ -413,24 +373,6 @@ namespace EmailWithAttachedFile
             {
                 string filename = dlg.FileName;
                 textInputName.Text = filename;
-            }
-        }
-
-        private void ButtonInputAdditionalEmailFile_Click(object sender, RoutedEventArgs e)
-        {
-            Microsoft.Win32.OpenFileDialog dlg = new()
-            {
-
-                // Set filter for file extension and default file extension 
-                DefaultExt = ".csv",
-                Filter = "CSV Files (*.txt)|*.csv|All files (*.*)|*.*"
-            };
-            Nullable<bool> result = dlg.ShowDialog();
-
-            if (result == true)
-            {
-                string filename = dlg.FileName;
-                textAdditionEmailName.Text = filename;
             }
         }
 
