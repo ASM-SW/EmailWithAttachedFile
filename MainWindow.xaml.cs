@@ -1,4 +1,4 @@
-﻿// Copyright © 2016-2022  ASM-SW
+// Copyright © 2016-2027  ASM-SW
 //asmeyers@outlook.com  https://github.com/asm-sw
 
 using Microsoft.VisualBasic.FileIO;
@@ -7,8 +7,9 @@ using System.ComponentModel;
 using System.Data;
 using System.Globalization;
 using System.IO;
+using System.Runtime.Versioning;
 using System.Text;
-using System.Text.RegularExpressions;
+using System.Threading;
 using System.Windows;
 using System.Windows.Input;
 
@@ -25,8 +26,13 @@ namespace EmailWithAttachedFile
     /// <summary>
     /// Interaction logic for MainWindow.xaml
     /// </summary>
+    [SupportedOSPlatform("windows")]
     public partial class MainWindow : Window, IDisposable
     {
+        // To find your Tenant ID and Client ID, go to https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade
+        // click on all applications, then click on your application.  The Tenant ID and Client ID are listed there.
+        //https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade
+
         public MainWindow()
         {
             InitializeComponent();
@@ -34,11 +40,13 @@ namespace EmailWithAttachedFile
             ConfigurationEmailWAF.DeSerialize(m_configuration.ConfigFileName, ref m_configuration);
 
             textFromEmail.Text = m_configuration.FromEmail;
-            textSmtpServer.Text = m_configuration.SmtpServer;
-            textSmtpPort.Text = m_configuration.SmtpPort.ToString(CultureInfo.CurrentCulture);
+            textTenantId.Text = m_configuration.TenantId;
+            textClientId.Text = m_configuration.ClientId;
             textMessageTemplateFileName.Text = m_configuration.TemplateFileName;
             textInputName.Text = m_configuration.InputFileName;
             textMailSubject.Text = m_configuration.MailSubject;
+            progressText.Content = string.Empty;
+            textConfigFile.Text = $"{m_configuration.ConfigFileName}\n{EmailSender.GetProtocolLogPath()}";
         }
 
         /// <summary>
@@ -64,6 +72,7 @@ namespace EmailWithAttachedFile
         private ConfigurationEmailWAF m_configuration = new();
         private BackgroundWorker m_bgWorker = new();
         private readonly EmailSender m_emailSender = new();
+        private CancellationTokenSource m_serdCancelTokenSrc;
         private string m_outputFileName = string.Empty;
 
         private void ButtonStart_Click(object sender, RoutedEventArgs e)
@@ -74,7 +83,7 @@ namespace EmailWithAttachedFile
             {
                 buttonStart.IsEnabled = false;
                 buttonStop.IsEnabled = true;
-                listLog.Items.Clear();
+                 listLog.Items.Clear();
 
                 StartupBackgroudWorker();
             }
@@ -86,12 +95,8 @@ namespace EmailWithAttachedFile
         private void GetValuesFromForm()
         {
             m_configuration.FromEmail = textFromEmail.Text;
-            m_configuration.SmtpServer = textSmtpServer.Text;
-
-            _ = int.TryParse(textSmtpPort.Text, out int port);
-
-            m_configuration.SmtpPort = port;
-            m_configuration.Password = passwordBox.SecurePassword;
+            m_configuration.TenantId = textTenantId.Text.Trim();
+            m_configuration.ClientId = textClientId.Text.Trim();
             m_configuration.TemplateFileName = textMessageTemplateFileName.Text;
             m_configuration.InputFileName = textInputName.Text;
             m_configuration.MailSubject = textMailSubject.Text;
@@ -106,6 +111,8 @@ namespace EmailWithAttachedFile
             bool isOk = true;
             StringBuilder errMsg = new("ERROR:\n");
             isOk &= CheckString(m_configuration.FromEmail, "FromEmail", ref errMsg);
+            isOk &= CheckString(m_configuration.TenantId, "Tenant ID", ref errMsg);
+            isOk &= CheckString(m_configuration.ClientId, "Client ID", ref errMsg);
             isOk &= CheckString(m_configuration.SmtpServer, "SMTP Server", ref errMsg);
 
             if (m_configuration.SmtpPort < 1 || m_configuration.SmtpPort > 65535)
@@ -114,14 +121,13 @@ namespace EmailWithAttachedFile
                 isOk = false;
             }
 
-            if (m_configuration.Password.Length < 1)
-            {
-                errMsg.AppendLine("\tPassword not entered");
-                isOk = false;
-            }
-
             isOk &= CheckFile(m_configuration.TemplateFileName, "Template File", ref errMsg);
             isOk &= CheckFile(m_configuration.InputFileName, "Input File", ref errMsg);
+
+            if (!isOk)
+            {
+                MessageBox.Show(errMsg.ToString());
+            }
 
             return isOk;
         }
@@ -179,6 +185,9 @@ namespace EmailWithAttachedFile
                 return;
             }
 
+            m_serdCancelTokenSrc?.Dispose();
+            m_serdCancelTokenSrc = new();
+
             m_bgWorker = new BackgroundWorker
             {
                 WorkerReportsProgress = true
@@ -190,7 +199,7 @@ namespace EmailWithAttachedFile
             m_bgWorker.RunWorkerAsync(null);
         }
 
-        private static readonly string[] delimiters = [","];
+        private static readonly string[] csvDelimiters = [","];
 
         /// <summary>
         /// Background worker thread.  Reads the input file.  Sends email to each row in the file.
@@ -211,7 +220,7 @@ namespace EmailWithAttachedFile
                 row["Message"] = string.Empty;
             }
 
-            ResultObject results = new ()
+            ResultObject results = new()
             {
                 MaxCount = inputData.Rows.Count,
                 CountComplete = 0
@@ -219,48 +228,56 @@ namespace EmailWithAttachedFile
 
             string baseDir = Path.GetDirectoryName(m_configuration.InputFileName);
 
-            foreach (DataRow row in inputData.Rows)
+            CancellationToken cancellationToken = m_serdCancelTokenSrc?.Token ?? CancellationToken.None;
+            try
             {
-                if (m_bgWorker.CancellationPending)
+                foreach (DataRow row in inputData.Rows)
                 {
-                    e.Cancel = true;
-                    break;
-                }
-                if (string.IsNullOrWhiteSpace(row["Email"].ToString()))
-                {
-                    results.IsOk = false;
-                    results.ErrorMessage = "Email address is blank";
-                    row["Status"] = MsgStatus.NoEmailAddress.ToString();
-                    row["Message"] = results.ErrorMessage;
-                }
-                else
-                {
-                    // send the email
-                    string emailAddr = row["Email"].ToString();
-                    string fileName = Path.Combine(baseDir, row["FileName"].ToString());
-                    results.IsOk = m_emailSender.SendMail(row["Name"].ToString(), emailAddr, fileName, out string errMsg);
-                    results.ErrorMessage = errMsg;
-                    if (results.IsOk)
+                    if (m_bgWorker.CancellationPending || cancellationToken.IsCancellationRequested)
                     {
-                        row["Status"] = MsgStatus.Sent.ToString();
+                        e.Cancel = true;
+                        break;
+                    }
+                    if (string.IsNullOrWhiteSpace(row["Email"].ToString()))
+                    {
+                        results.IsOk = false;
+                        results.ErrorMessage = "Email address is blank";
+                        row["Status"] = MsgStatus.NoEmailAddress.ToString();
+                        row["Message"] = results.ErrorMessage;
                     }
                     else
                     {
-                        row["Status"] = MsgStatus.Error.ToString();
-                        row["Message"] = results.ErrorMessage.Replace('\n', ';');
+                        // send the email
+                        string emailAddr = row["Email"].ToString();
+                        string fileName = Path.Combine(baseDir, row["FileName"].ToString());
+                        results.IsOk = m_emailSender.SendMail(row["Name"].ToString(), emailAddr, fileName, out string errMsg, cancellationToken);
+                        results.ErrorMessage = errMsg;
+                        if (results.IsOk)
+                        {
+                            row["Status"] = MsgStatus.Sent.ToString();
+                        }
+                        else
+                        {
+                            row["Status"] = MsgStatus.Error.ToString();
+                            row["Message"] = results.ErrorMessage.Replace('\n', ';');
+                        }
                     }
-                }
-                results.NameComplete = row["Name"].ToString();
-                ++results.CountComplete;
-                int progressPercentage = Convert.ToInt32(((double)results.CountComplete / results.MaxCount) * 100);
-                e.Result = results;
-                (sender as BackgroundWorker).ReportProgress(progressPercentage, results);
+                    results.NameComplete = row["Name"].ToString();
+                    ++results.CountComplete;
+                    int progressPercentage = Convert.ToInt32(((double)results.CountComplete / results.MaxCount) * 100);
+                    e.Result = results;
+                    (sender as BackgroundWorker).ReportProgress(progressPercentage, results);
 
+                }
+            }
+            finally
+            {
+                m_emailSender.Disconnect();
             }
             // write out results file
             m_outputFileName = Path.Combine(Path.GetDirectoryName(m_configuration.InputFileName),
                 Path.GetFileNameWithoutExtension(m_configuration.InputFileName)) + "out.csv";
-            using System.IO.StreamWriter file = new (m_outputFileName);
+            using System.IO.StreamWriter file = new(m_outputFileName);
             file.Write(inputData.ToCSV());
         }
 
@@ -316,48 +333,6 @@ namespace EmailWithAttachedFile
             }
         }
 
-        /// <summary>
-        /// Checks to see if input is an integer
-        /// </summary>
-        /// <param name="text"></param>
-        /// <returns></returns>
-        private static bool IsInteger(string text)
-        {
-            Regex regex = MyRegexNum();
-            return regex.IsMatch(text);
-        }
-
-        /// <summary>
-        /// limit input to a integer during paste event
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private void IntegerOnlyPasting(object sender, DataObjectPastingEventArgs e)
-        {
-            if (e.DataObject.GetDataPresent(typeof(String)))
-            {
-                String text = (String)e.DataObject.GetData(typeof(String));
-                if (!IsInteger(text))
-                {
-                    e.CancelCommand();
-                }
-            }
-            else
-            {
-                e.CancelCommand();
-            }
-        }
-
-        /// <summary>
-        /// limit input to an integer during text entry
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private void IntegerOnly(object sender, TextCompositionEventArgs e)
-        {
-            e.Handled = !IsInteger(e.Text);
-        }
-
         private void ButtonInputFile_Click(object sender, RoutedEventArgs e)
         {
             Microsoft.Win32.OpenFileDialog dlg = new()
@@ -386,7 +361,7 @@ namespace EmailWithAttachedFile
             try
             {
                 using TextFieldParser csvReader = new(m_configuration.InputFileName);
-                csvReader.SetDelimiters(delimiters);
+                csvReader.SetDelimiters(csvDelimiters);
                 csvReader.HasFieldsEnclosedInQuotes = true;
                 string[] colFields = csvReader.ReadFields();
                 foreach (string item in colFields)
@@ -412,10 +387,17 @@ namespace EmailWithAttachedFile
             //buttonStart.IsEnabled = true;
             //buttonStop.IsEnabled = false;
 
+            m_serdCancelTokenSrc?.Cancel();
+
             if (m_bgWorker == null)
                 return;
             if (m_bgWorker.IsBusy)
                 m_bgWorker.CancelAsync();
+        }
+
+        private void ButtonExit_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
         }
 
         /// <summary>
@@ -428,21 +410,6 @@ namespace EmailWithAttachedFile
             GetValuesFromForm();
             m_configuration.Serialize(m_configuration.ConfigFileName);
         }
-
-        private void ShowPassword_Checked(object sender, RoutedEventArgs e)
-        {
-            passwordTxtBox.Text = passwordBox.Password;
-            passwordBox.Visibility = Visibility.Collapsed;
-            passwordTxtBox.Visibility = Visibility.Visible;
-        }
-
-        private void ShowPassword_Unchecked(object sender, RoutedEventArgs e)
-        {
-            passwordBox.Password = passwordTxtBox.Text;
-            passwordTxtBox.Text = "";
-            passwordTxtBox.Visibility = Visibility.Collapsed;
-            passwordBox.Visibility = Visibility.Visible;
-        }
         #region IDisposable Support
         private bool m_disposed; // To detect redundant calls
 
@@ -452,6 +419,8 @@ namespace EmailWithAttachedFile
             {
                 if (disposing)
                 {
+                    m_serdCancelTokenSrc?.Dispose();
+                    m_emailSender.Dispose();
                     m_bgWorker.Dispose();
                 }
 
@@ -469,8 +438,6 @@ namespace EmailWithAttachedFile
             GC.SuppressFinalize(this);
         }
 
-        [GeneratedRegex("[0-9]+")]
-        private static partial Regex MyRegexNum();
         #endregion
 
     }

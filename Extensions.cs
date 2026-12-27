@@ -1,8 +1,8 @@
-﻿using System.Data;
-using System.Globalization;
+﻿// Copyright © 2016-2027  ASM-SW
+//asm-sw@outlook.com  https://github.com/asm-sw
 
-// Copyright © 2016-2027  ASM-SW
-//asmeyers@outlook.com  https://github.com/asm-sw
+using System.Data;
+using System.Globalization;
 
 using System.Text;
 using System.Windows;

@@ -1,4 +1,7 @@
-﻿<Application x:Class="EmailWithAttachedFile.App"
+﻿<!-- Copyright © 2016-2027 
+  asm-sw@outlook.com  https://github.com/asm-sw -->
+
+<Application x:Class="EmailWithAttachedFile.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:EmailWithAttachedFile"

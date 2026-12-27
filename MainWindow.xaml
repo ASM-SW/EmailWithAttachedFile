@@ -1,11 +1,14 @@
-﻿<Window x:Class="EmailWithAttachedFile.MainWindow"
+<!-- Copyright © 2016-2027 
+  asm-sw@outlook.com  https://github.com/asm-sw -->
+
+<Window x:Class="EmailWithAttachedFile.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:EmailWithAttachedFile"
         mc:Ignorable="d"
-        Title="Email With Attached File" Height="750" Width="540" Closing="MainFormClosing">
+        Title="Email With Attached File" SizeToContent="WidthAndHeight" Closing="MainFormClosing">
 
     <Window.Resources>
         <Style x:Key="StdButton" TargetType="Button">
@@ -16,9 +19,15 @@
         </Style>
     </Window.Resources>
 
-    <Grid Height="650" VerticalAlignment="Top" Margin="0,0,8,0">
-
-        <Grid HorizontalAlignment="Left" Height="Auto" Margin="22,22,0,0" VerticalAlignment="Top" Width="490">
+    <Grid Height="650" VerticalAlignment="Top" Margin="10,5">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid Grid.Row="0" HorizontalAlignment="Left" Height="Auto" Margin="22,22,0,0" VerticalAlignment="Top" Width="490">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -26,13 +35,8 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="7" /> <!-- empty row spacer above buttons -->
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -46,35 +50,28 @@
             <Label Grid.Row="1" Grid.Column="0" Content="Mail Subject" HorizontalAlignment="Right"/>
             <TextBox Grid.Row="1" Grid.Column="1"   Name="textMailSubject" Grid.ColumnSpan="3"/>
 
-            <Label Grid.Row="2" Grid.Column="0" Content="Smtp Server" HorizontalAlignment="Right"/>
-            <TextBox Grid.Row="2" Grid.Column="1" Name="textSmtpServer" Grid.ColumnSpan="3"/>
+            <Label Grid.Row="2" Grid.Column="0" Content="Tenant ID" HorizontalAlignment="Right"/>
+            <TextBox Grid.Row="2" Grid.Column="1" Name="textTenantId" Grid.ColumnSpan="3"/>
 
-            <Label Grid.Row="3" Grid.Column="0" Content="SMTP Port" HorizontalAlignment="Right"/>
-            <TextBox Grid.Row="3" Grid.Column="1"  Name="textSmtpPort" PreviewTextInput="IntegerOnly" DataObject.Pasting="IntegerOnlyPasting" Grid.ColumnSpan="3"/>
+            <Label Grid.Row="3" Grid.Column="0" Content="Client ID" HorizontalAlignment="Right"/>
+            <TextBox Grid.Row="3" Grid.Column="1" Name="textClientId" Grid.ColumnSpan="3"/>
 
-            <Label Grid.Row="4" Grid.Column="2" Content="Show Password" Grid.ColumnSpan="2" HorizontalAlignment="Right"/>
+            <Button Grid.Row="4" Grid.Column="0" Content="Message Template" Name="butttonMessageTemplate" Margin="3" Click="ButtonMessageTemplate_Click" />
+            <TextBox Grid.Row="4" Grid.Column="1" Name="textMessageTemplateFileName" ScrollViewer.HorizontalScrollBarVisibility="Auto"  Grid.ColumnSpan="3"/>
 
-            <Label Grid.Row="5" Grid.Column="0" Content="Password" HorizontalAlignment="Right"/>
-            <PasswordBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2"  Name="passwordBox"/>
-            <TextBox  Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Name="passwordTxtBox" Visibility="Collapsed" />
-            <CheckBox  Grid.Row="5" Grid.Column="3" Grid.ColumnSpan="3" Name="showPassword" Unchecked="ShowPassword_Unchecked"  Checked="ShowPassword_Checked" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Button Grid.Row="5" Grid.Column="0" Content="Input File" Name="butttonInputFile" Margin="3" Click="ButtonInputFile_Click" />
+            <TextBox Grid.Row="5" Grid.Column="1" Name="textInputName" ScrollViewer.HorizontalScrollBarVisibility="Auto"   Grid.ColumnSpan="3"/>
 
-            <Button Grid.Row="6" Grid.Column="0" Content="Message Template" Name="butttonMessageTemplate" Margin="3" Click="ButtonMessageTemplate_Click" />
-            <TextBox Grid.Row="6" Grid.Column="1" Name="textMessageTemplateFileName" ScrollViewer.HorizontalScrollBarVisibility="Auto"  Grid.ColumnSpan="3"/>
-
-            <Button Grid.Row="7" Grid.Column="0" Content="Input File" Name="butttonInputFile" Margin="3" Click="ButtonInputFile_Click" />
-            <TextBox Grid.Row="7" Grid.Column="1" Name="textInputName" ScrollViewer.HorizontalScrollBarVisibility="Auto"   Grid.ColumnSpan="3"/>
-
-
-            <Label Grid.Row="9" Grid.Column="0" />
-
-            <Button Grid.Row="10" Grid.Column="0" x:Name="buttonStart" Content="Start" Padding="5,1" Width="Auto" HorizontalAlignment="Center"  Click="ButtonStart_Click"/>
-            <Button Grid.Row="10" Grid.Column="1" x:Name="buttonStop" Content="Stop" Padding="5,1" Width="Auto" HorizontalAlignment="Right" Click="ButtonStop_Click" IsEnabled="False"/>
+            <Button Grid.Row="7" Grid.Column="0" x:Name="buttonStart" Content="Start" Padding="5,1" Width="Auto" HorizontalAlignment="Center"  Click="ButtonStart_Click"/>
+            <Button Grid.Row="7" Grid.Column="1" x:Name="buttonStop" Content="Stop" Padding="5,1" Width="Auto" HorizontalAlignment="Right" Click="ButtonStop_Click" IsEnabled="False"/>
+            <Button Grid.Row="7" Grid.Column="2" Grid.ColumnSpan="2" x:Name="buttonExit" Content="Exit" Padding="5,1" Width="Auto" HorizontalAlignment="Right" IsCancel="True" Click="ButtonExit_Click"/>
 
         </Grid>
-        <ProgressBar HorizontalAlignment="Left" Height="13" Margin="174,315,0,0" VerticalAlignment="Top" Width="323" Name="progressBar"/>
-        <Label Name="progressText" Content="" HorizontalAlignment="Left" Height="Auto" Margin="10,310,0,0" VerticalAlignment="Top" Width="159"/>
-        <ListBox x:Name="listLog" HorizontalContentAlignment="Stretch" Margin="5,350,0,-50" />
+        <ProgressBar Grid.Row="1" Margin="5" Height="13" Width="323" Name="progressBar"/>
+        <Label Grid.Row="2" Name="progressText" Content="progressText" Height="Auto" HorizontalAlignment="Center"/> 
+        <ListBox Grid.Row="3" Name="listLog" HorizontalContentAlignment="Stretch"/>
+        <TextBox Grid.Row="4" Name="textConfigFile" IsReadOnly="True" ScrollViewer.HorizontalScrollBarVisibility="Auto" VerticalAlignment="Bottom" 
+                 Margin="5" FontSize="10" BorderThickness="0"> log info</TextBox>
 
     </Grid>
 

@@ -1,4 +1,7 @@
-﻿using System;
+﻿// Copyright © 2016-2027  ASM-SW
+//asm-sw@outlook.com  https://github.com/asm-sw
+
+using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
