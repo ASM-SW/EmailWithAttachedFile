@@ -46,7 +46,7 @@ namespace EmailWithAttachedFile
             textInputName.Text = m_configuration.InputFileName;
             textMailSubject.Text = m_configuration.MailSubject;
             progressText.Content = string.Empty;
-            textConfigFile.Text = $"{m_configuration.ConfigFileName}\n{EmailSender.GetProtocolLogPath()}";
+            textConfigFile.Text = $"Configuration:   {m_configuration.ConfigFileName}\nSmtp mail Log: {EmailSender.GetProtocolLogPath()}";
         }
 
         /// <summary>
@@ -83,7 +83,7 @@ namespace EmailWithAttachedFile
             {
                 buttonStart.IsEnabled = false;
                 buttonStop.IsEnabled = true;
-                 listLog.Items.Clear();
+                listLog.Items.Clear();
 
                 StartupBackgroudWorker();
             }
@@ -220,13 +220,17 @@ namespace EmailWithAttachedFile
                 row["Message"] = string.Empty;
             }
 
-            ResultObject results = new()
-            {
-                MaxCount = inputData.Rows.Count,
-                CountComplete = 0
-            };
+            int maxCount = inputData.Rows.Count;
+            int countComplete = 0;
 
             string baseDir = Path.GetDirectoryName(m_configuration.InputFileName);
+            (sender as BackgroundWorker).ReportProgress(0, new ResultObject
+            {
+                MaxCount = maxCount,
+                CountComplete = 0,
+                IsOk = true,
+                ErrorMessage = "******** Starting ********"
+            });
 
             CancellationToken cancellationToken = m_serdCancelTokenSrc?.Token ?? CancellationToken.None;
             try
@@ -238,6 +242,10 @@ namespace EmailWithAttachedFile
                         e.Cancel = true;
                         break;
                     }
+                    ResultObject results = new()
+                    {
+                        MaxCount = maxCount
+                    };
                     if (string.IsNullOrWhiteSpace(row["Email"].ToString()))
                     {
                         results.IsOk = false;
@@ -263,11 +271,9 @@ namespace EmailWithAttachedFile
                         }
                     }
                     results.NameComplete = row["Name"].ToString();
-                    ++results.CountComplete;
+                    results.CountComplete = ++countComplete;
                     int progressPercentage = Convert.ToInt32(((double)results.CountComplete / results.MaxCount) * 100);
-                    e.Result = results;
                     (sender as BackgroundWorker).ReportProgress(progressPercentage, results);
-
                 }
             }
             finally

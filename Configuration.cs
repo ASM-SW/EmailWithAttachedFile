@@ -37,7 +37,7 @@ namespace EmailWithAttachedFile
             string dataDir = Path.Combine(appData, "EmailWithAttachedFile");
             if (!Directory.Exists(dataDir))
                 Directory.CreateDirectory(dataDir);
-            ConfigFileName = Path.Combine(dataDir, "ConfigurationEmailWithAttachment.xml");
+            ConfigFileName = Path.Combine(dataDir, "config.xml");
         }
 
 
@@ -87,7 +87,6 @@ namespace EmailWithAttachedFile
             {
                 MessageBox.Show(ex.ToString());
             }
-            cfg ??= new ConfigurationEmailWAF();
             cfg.ApplyDefaults();
             return true;
         }
